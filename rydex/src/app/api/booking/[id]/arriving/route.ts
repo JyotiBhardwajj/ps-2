@@ -1,20 +1,8 @@
-import { NextRequest, NextResponse } from "next/server";
-import connectDb from "@/lib/db";
-import Booking from "@/models/booking.model";
+import { NextResponse } from "next/server";
 
-export async function POST(
-  req: NextRequest,
-  { params }: { params: { id: string } }
-) {
-  await connectDb();
-
-  const booking = await Booking.findById(params.id);
-  if (!booking)
-    return NextResponse.json({ message: "Not found" }, { status: 404 });
-
-booking.status = "arriving";
-
-  await booking.save();
-
-  return NextResponse.json({ success: true });
+export async function POST() {
+  return NextResponse.json(
+    { message: "Forbidden: This endpoint is disabled. Use the dedicated partner status endpoints." },
+    { status: 403 }
+  );
 }
