@@ -1,23 +1,26 @@
 import { NextResponse } from "next/server";
 import connectDB from "@/lib/db";
-import Booking from "@/models/booking.model";
+import { verifyDriverBookingAuth } from "@/lib/booking-auth";
 
 export async function POST(req: Request) {
-
-  await connectDB();
-
   try {
+    await connectDB();
 
-    const { bookingId, otp } = await req.json();
-
-    const booking = await Booking.findById(bookingId);
-
-    if (!booking) {
-      return NextResponse.json(
-        { message: "Booking not found" },
-        { status: 404 }
-      );
+    let body;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json({ message: "Invalid JSON body" }, { status: 400 });
     }
+
+    const { bookingId, otp } = body || {};
+
+    const authResult = await verifyDriverBookingAuth(bookingId, ["confirmed"]);
+    if (authResult instanceof NextResponse) {
+      return authResult;
+    }
+
+    const { booking } = authResult;
 
     if (!booking.pickupOtp) {
       return NextResponse.json(
@@ -41,9 +44,7 @@ export async function POST(req: Request) {
     }
 
     /* update status */
-
     booking.status = "started";
-
     booking.pickupOtp = "";
     booking.pickupOtpExpires = undefined as any;
 
@@ -55,14 +56,10 @@ export async function POST(req: Request) {
     });
 
   } catch (error) {
-
     console.error(error);
-
     return NextResponse.json(
       { message: "OTP verification failed" },
       { status: 500 }
     );
-
   }
-
 }

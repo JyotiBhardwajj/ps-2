@@ -27,24 +27,24 @@ const id=(await context.params).id
     },
     { new: true }
   );
-  await axios.post(
-  `${process.env.NEXT_PUBLIC_SOCKET_SERVER}/emit`,
-  {
-    userId: booking.user,
-    event: "booking-updated",
-    data: {
-      bookingId: booking._id,
-      status: "rejected",
-    },
-  }
-);
-
   if (!booking) {
     return NextResponse.json(
       { message: "Ride already processed or invalid" },
       { status: 400 }
     );
   }
+
+  await axios.post(
+    `${process.env.NEXT_PUBLIC_SOCKET_SERVER}/emit`,
+    {
+      userId: booking.user,
+      event: "booking-updated",
+      data: {
+        bookingId: booking._id,
+        status: "rejected",
+      },
+    }
+  );
 
   return NextResponse.json({ success: true });
 }

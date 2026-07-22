@@ -1,27 +1,27 @@
 import { NextResponse } from "next/server";
 import connectDB from "@/lib/db";
-import Booking from "@/models/booking.model";
 import { sendMail } from "@/lib/mailer";
-
+import { verifyDriverBookingAuth } from "@/lib/booking-auth";
 
 export async function POST(req: Request) {
-
-  await connectDB();
-
   try {
+    await connectDB();
 
-    const { bookingId } = await req.json();
-
-    const booking = await Booking
-      .findById(bookingId)
-      .populate("user");
-
-    if (!booking) {
-      return NextResponse.json(
-        { message: "Booking not found" },
-        { status: 404 }
-      );
+    let body;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json({ message: "Invalid JSON body" }, { status: 400 });
     }
+
+    const { bookingId } = body || {};
+
+    const authResult = await verifyDriverBookingAuth(bookingId, ["confirmed"]);
+    if (authResult instanceof NextResponse) {
+      return authResult;
+    }
+
+    const { booking } = authResult;
 
     /* Generate OTP */
     const otp = Math.floor(1000 + Math.random() * 9000).toString();
@@ -31,12 +31,12 @@ export async function POST(req: Request) {
 
     await booking.save();
 
+    await booking.populate("user");
+
     /* Send Mail */
-
-    if (booking.user?.email) {
-
+    if ((booking.user as any)?.email) {
       await sendMail(
-        booking.user.email,
+        (booking.user as any).email,
         "Your Pickup OTP - RYDEX",
         `
         <div style="font-family:sans-serif;padding:20px">
@@ -56,7 +56,6 @@ export async function POST(req: Request) {
         </div>
         `
       );
-
     }
 
     return NextResponse.json({
@@ -65,14 +64,10 @@ export async function POST(req: Request) {
     });
 
   } catch (error) {
-
     console.error(error);
-
     return NextResponse.json(
       { message: "OTP send failed" },
       { status: 500 }
     );
-
   }
-
 }

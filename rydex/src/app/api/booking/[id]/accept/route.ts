@@ -1,9 +1,7 @@
 import connectDb from "@/lib/db";
-import Booking from "@/models/booking.model";
 import axios from "axios";
 import { NextResponse } from "next/server";
-import { auth } from "@/auth";
-import mongoose from "mongoose";
+import { verifyDriverBookingAuth } from "@/lib/booking-auth";
 
 export async function POST(
   _req: Request,
@@ -12,29 +10,14 @@ export async function POST(
   try {
     await connectDb();
 
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
-    }
-
     const id = (await context.params).id;
-    if (!mongoose.Types.ObjectId.isValid(id)) {
-      return NextResponse.json({ message: "Invalid booking ID" }, { status: 400 });
+
+    const authResult = await verifyDriverBookingAuth(id, ["requested"]);
+    if (authResult instanceof NextResponse) {
+      return authResult;
     }
 
-    const booking = await Booking.findById(id);
-    if (!booking) {
-      return NextResponse.json({ message: "Booking not found" }, { status: 404 });
-    }
-
-    // Only the driver assigned to this booking can accept it (null-safe check)
-    if (!booking.driver || booking.driver.toString() !== session.user.id) {
-      return NextResponse.json({ message: "Forbidden" }, { status: 403 });
-    }
-
-    if (booking.status !== "requested") {
-      return NextResponse.json({ message: "Invalid booking status" }, { status: 400 });
-    }
+    const { booking } = authResult;
 
     booking.status = "awaiting_payment";
     booking.paymentDeadline = new Date(Date.now() + 5 * 60 * 1000);
